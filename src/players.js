@@ -259,6 +259,18 @@ export class Player {
     this.group.add(marker);
     this.marker = marker;
 
+    // Arcade-style floating arrow above the controlled player.
+    const arrow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.14, 0.3, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffd21f, toneMapped: false })
+    );
+    arrow.rotation.x = Math.PI;
+    arrow.position.y = 2.25;
+    arrow.visible = false;
+    this.group.add(arrow);
+    this.arrow = arrow;
+    this.arrowT = Math.random() * 10;
+
     const ao = new THREE.Mesh(
       new THREE.CircleGeometry(0.32, 20),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16 })
@@ -304,6 +316,7 @@ export class Player {
   setMarkerVisible(visible, color = 0xffe37a) {
     this.marker.material.opacity = visible ? 0.85 : 0;
     this.marker.material.color.set(color);
+    this.arrow.visible = visible;
   }
 
   triggerKick(power = 1) {
@@ -313,6 +326,11 @@ export class Player {
 
   update(dt) {
     if (this.hitCooldown > 0) this.hitCooldown -= dt;
+    if (this.arrow.visible) {
+      this.arrowT += dt;
+      this.arrow.position.y = 2.25 + Math.sin(this.arrowT * 5) * 0.07;
+      this.arrow.rotation.y += dt * 2.5;
+    }
     const speedFrac = clamp(this.velocity.length() / this.speed, 0, 1);
     this.animSpeed = speedFrac;
     const K = (o, to, r) => { o.rotation.x = lerp(o.rotation.x, to, r); };

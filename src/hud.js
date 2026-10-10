@@ -2,9 +2,20 @@ const el = (id) => document.getElementById(id);
 
 let bannerTimeout = null;
 
+function setBump(id, value) {
+  const node = el(id);
+  const changed = node.textContent !== String(value);
+  node.textContent = value;
+  if (changed && value !== 0) {
+    node.classList.remove('bump');
+    void node.offsetWidth;
+    node.classList.add('bump');
+  }
+}
+
 export function setScore(score, setsA, setsB) {
-  el('teamAScore').textContent = score.A;
-  el('teamBScore').textContent = score.B;
+  setBump('teamAScore', score.A);
+  setBump('teamBScore', score.B);
   el('setsA').textContent = setsA;
   el('setsB').textContent = setsB;
 }
@@ -22,6 +33,8 @@ export function showBanner(text, durationMs = 1200) {
     return;
   }
   banner.textContent = text;
+  banner.classList.remove('show');
+  void banner.offsetWidth; // restart the slide-in
   banner.classList.add('show');
   if (durationMs > 0) {
     bannerTimeout = setTimeout(() => banner.classList.remove('show'), durationMs);
@@ -47,6 +60,7 @@ export function hidePointBanner() {
 
 export function showGameOver(title, scoreText, opts = {}) {
   el('gameoverTitle').textContent = title || '';
+  el('gameover').dataset.result = /^jullie/i.test(title || '') ? 'win' : 'lose';
   el('finalScoreLabel').textContent = opts.label || 'Eindstand';
   el('finalScore').textContent = scoreText || '';
   const verdict = el('gameoverVerdict');
@@ -74,6 +88,10 @@ export function setPower(frac, visible) {
 
 export function showOverlay() { el('overlay').classList.remove('hidden'); }
 export function hideOverlay() { el('overlay').classList.add('hidden'); }
+export function setControlsHintFaded(faded) {
+  const h = el('controlsHint');
+  if (h) h.style.opacity = faded ? '0.25' : '1';
+}
 export function showTeamSelect() { el('teamSelect').classList.remove('hidden'); }
 export function hideTeamSelect() { el('teamSelect').classList.add('hidden'); }
 export function hideLoading() { el('loading').style.display = 'none'; }

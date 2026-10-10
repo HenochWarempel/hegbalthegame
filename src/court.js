@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makePaverTexture, makeGrassTexture, makeHedgeTexture, makeSkyTexture, makeBrickWallTexture } from './textures.js';
+import { makePaverTexture, makeGrassTexture, makeHedgeTexture, makeSkyTexture, makeBrickWallTexture, makeGravelTexture } from './textures.js';
 
 // World layout (meters). Hedge sits on the z=0 plane, Team A plays on -z (paved
 // side, matches camera / reference photo), Team B plays on +z (grass side).
@@ -133,9 +133,9 @@ function makeStreetlight() {
   return group;
 }
 
-function makeCar() {
+function makeCar(color = 0x4b4f54) {
   const group = new THREE.Group();
-  const bodyMat = new THREE.MeshLambertMaterial({ color: 0x4b4f54 });
+  const bodyMat = new THREE.MeshLambertMaterial({ color });
   const body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 4.2), bodyMat);
   body.position.y = 0.55;
   group.add(body);
@@ -173,14 +173,14 @@ export function buildCourt(scene) {
   const hedgeTex = makeHedgeTexture();
   hedgeTex.repeat.set(4, 1);
 
-  scene.fog = new THREE.Fog(0xdfe6df, 30, 95);
-  scene.background = new THREE.Color(0xdde5e0);
+  scene.fog = new THREE.Fog(0xcfe6f6, 38, 110);
+  scene.background = new THREE.Color(0x8fc4ef);
 
-  // Sky dome for a soft overcast gradient like the reference photo.
+  // Sky dome: bright arcade summer sky with puffy clouds.
   const skyTex = makeSkyTexture();
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(90, 16, 16, 0, Math.PI * 2, 0, Math.PI / 1.7),
-    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false })
+    new THREE.SphereGeometry(90, 48, 24, 0, Math.PI * 2, 0, Math.PI / 1.7),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, toneMapped: false })
   );
   scene.add(sky);
 
@@ -194,19 +194,22 @@ export function buildCourt(scene) {
   grass.receiveShadow = true;
   scene.add(grass);
 
-  // Paved parking lot area on Team A's (near) side.
-  const paverW = 16, paverD = COURT.depth + 3;
+  // Paved parking lot: runs on past the court to the right (-x on screen),
+  // where the cars are parked. Left (+x) ends at the fence/verge.
+  const pvL = COURT.halfWidth + 1.8, pvR = -27, pvBack = -14.5;
+  const paverW = pvL - pvR, paverD = -pvBack + 0.4;
+  paverTex.repeat.set(6 * paverW / 16, 5 * paverD / 12);
   const pavers = new THREE.Mesh(
     new THREE.PlaneGeometry(paverW, paverD),
     new THREE.MeshLambertMaterial({ map: paverTex })
   );
   pavers.rotation.x = -Math.PI / 2;
-  pavers.position.set(0, 0.005, -(paverD / 2 - 0.4));
+  pavers.position.set((pvL + pvR) / 2, 0.005, (0.4 + pvBack) / 2);
   pavers.receiveShadow = true;
   scene.add(pavers);
 
   // Painted court lines: bright red and clearly visible on grass and pavement.
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xe11d2a });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf0232f, toneMapped: false });
   const LINE_W = 0.18;
   function makeLine(len, x, z, rotY = 0) {
     const line = new THREE.Mesh(new THREE.PlaneGeometry(len, LINE_W), lineMat);
@@ -231,106 +234,163 @@ export function buildCourt(scene) {
   courtBox(-1); // Team A (near)
   courtBox(1);  // Team B (far)
 
-  // Hedge "net" across the middle.
-  const hedgeGroup = new THREE.Group();
+  // Hedge "net" across the middle, then a gap (gravel path) and the hedge
+  // carrying on beside the parking lot, like the real spot.
   const hedgeMat = new THREE.MeshLambertMaterial({ map: hedgeTex });
-  const hedgeMain = new THREE.Mesh(
-    new THREE.BoxGeometry(COURT.hedge.halfLength * 2, COURT.hedge.height, COURT.hedge.halfThickness * 2),
-    hedgeMat
-  );
-  hedgeMain.position.y = COURT.hedge.height / 2;
-  hedgeGroup.add(hedgeMain);
-  // Bumpy top using small foliage blobs so it reads as a trimmed hedge, not a box.
-  for (let i = 0; i < 46; i++) {
-    const s = 0.22 + Math.random() * 0.16;
-    const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), hedgeMat);
-    blob.position.set(
-      -COURT.hedge.halfLength + Math.random() * COURT.hedge.halfLength * 2,
-      COURT.hedge.height - 0.05 + Math.random() * 0.16,
-      (Math.random() - 0.5) * COURT.hedge.halfThickness * 1.6
-    );
-    hedgeGroup.add(blob);
+  function buildHedge(x0, x1) {
+    const g = new THREE.Group();
+    const len = x1 - x0;
+    const tex = hedgeTex.clone();
+    tex.needsUpdate = true;
+    tex.repeat.set(4 * len / (COURT.hedge.halfLength * 2), 1);
+    const mat = len === COURT.hedge.halfLength * 2 ? hedgeMat : new THREE.MeshLambertMaterial({ map: tex });
+    const main = new THREE.Mesh(new THREE.BoxGeometry(len, COURT.hedge.height, COURT.hedge.halfThickness * 2), mat);
+    main.position.set((x0 + x1) / 2, COURT.hedge.height / 2, 0);
+    g.add(main);
+    const blobs = Math.round(len * 3.5);
+    for (let i = 0; i < blobs; i++) {
+      const s = 0.22 + Math.random() * 0.16;
+      const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 0), mat);
+      blob.position.set(x0 + 0.15 + Math.random() * (len - 0.3), COURT.hedge.height - 0.05 + Math.random() * 0.16, (Math.random() - 0.5) * COURT.hedge.halfThickness * 1.6);
+      g.add(blob);
+    }
+    g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    scene.add(g);
+    return g;
   }
-  hedgeGroup.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  scene.add(hedgeGroup);
+  const hedgeGroup = buildHedge(-COURT.hedge.halfLength, COURT.hedge.halfLength);
+  const gapX0 = -COURT.hedge.halfLength, gapX1 = gapX0 - 3.2;
+  buildHedge(-26, gapX1);
 
-  // Wooden fence posts + wire along the far left boundary, like the photo.
-  const postMat = new THREE.MeshLambertMaterial({ color: 0x6b5a3f });
-  for (let i = 0; i < 10; i++) {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.9, 6), postMat);
-    post.position.set(-11 - Math.random() * 2, 0.45, -8 + i * 3.2);
+  // Sand/gravel field behind the hedge, same footprint as the parking lot.
+  const gravelMat = new THREE.MeshLambertMaterial({ map: makeGravelTexture(paverW, paverD) });
+  const gravel = new THREE.Mesh(new THREE.PlaneGeometry(paverW, paverD), gravelMat);
+  gravel.rotation.x = -Math.PI / 2;
+  gravel.position.set((pvL + pvR) / 2, 0.004, -(0.4 + pvBack) / 2);
+  gravel.receiveShadow = true;
+  scene.add(gravel);
+  const fieldBack = -pvBack;
+
+  // Concrete wheel stops along the hedge on the parking side.
+  const curbMat = new THREE.MeshLambertMaterial({ color: 0x8d8b86 });
+  for (let x = 5.2; x > -25; x -= 2.6) {
+    if (x < gapX0 + 0.6 && x > gapX1 - 0.6) continue;
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.11, 0.22), curbMat);
+    curb.position.set(x, 0.055, -0.72);
+    curb.castShadow = curb.receiveShadow = true;
+    scene.add(curb);
+  }
+
+  // Left of the court (+x on screen-left): fence with wire, tall grass verge,
+  // shrubs and small trees, and the lamppost right next to the field.
+  const fenceX = COURT.halfWidth + 1.9;
+  const postMat = new THREE.MeshLambertMaterial({ color: 0x7a6748 });
+  const wireMat = new THREE.MeshBasicMaterial({ color: 0x8a8a84 });
+  const fenceZ0 = -13, fenceZ1 = 1.4;
+  for (let z = fenceZ0; z <= fenceZ1 + 0.01; z += 2.4) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.25, 7), postMat);
+    post.position.set(fenceX + (Math.random() - 0.5) * 0.08, 0.62, z);
+    post.castShadow = true;
+    scene.add(post);
+  }
+  for (const y of [0.45, 0.8, 1.1]) {
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, fenceZ1 - fenceZ0, 3), wireMat);
+    wire.rotation.x = Math.PI / 2;
+    wire.position.set(fenceX, y, (fenceZ0 + fenceZ1) / 2);
+    scene.add(wire);
+  }
+  // A leaning brace like in the photo.
+  const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.4, 6), postMat);
+  brace.position.set(fenceX + 0.1, 0.5, -1.6);
+  brace.rotation.x = 1.15;
+  scene.add(brace);
+  // Fence continues behind the hedge across the field.
+  for (let x = fenceX; x > -24; x -= 3) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.1, 6), postMat);
+    post.position.set(x, 0.55, fieldBack + 0.6);
     scene.add(post);
   }
 
-  // Roadside bushes/hedgerow on the left, matching the photo's tree line.
-  for (let i = 0; i < 8; i++) {
-    const bush = makeBushCluster(6, 1.8, 1.4 + Math.random());
-    bush.position.set(-9 - Math.random() * 3, 0, -10 + i * 3.4 + Math.random());
+  // Tall wild grass tufts (verge on the left, field behind the court).
+  const tuftGeo = new THREE.ConeGeometry(0.16, 1, 5);
+  tuftGeo.translate(0, 0.5, 0);
+  const tuftMat = new THREE.MeshLambertMaterial({ color: 0x7ea54a });
+  const tuftSpots = [];
+  for (let i = 0; i < 520; i++) tuftSpots.push([fenceX - 0.3 + Math.random() * 9, -14 + Math.random() * 32]);
+  for (let i = 0; i < 520; i++) tuftSpots.push([-27 + Math.random() * 34, fieldBack + 1 + Math.random() * 7]);
+  const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, tuftSpots.length);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3(), e = new THREE.Euler();
+  const tint = new THREE.Color();
+  tuftSpots.forEach(([x, z], i) => {
+    const h = 0.45 + Math.random() * 0.6;
+    e.set((Math.random() - 0.5) * 0.35, Math.random() * 6.3, (Math.random() - 0.5) * 0.35);
+    q.setFromEuler(e);
+    sc.set(1 + Math.random(), h, 1 + Math.random());
+    pos.set(x, 0, z);
+    m4.compose(pos, q, sc);
+    tufts.setMatrixAt(i, m4);
+    tint.setHSL(0.22 + Math.random() * 0.06, 0.45, 0.32 + Math.random() * 0.14);
+    tufts.setColorAt(i, tint);
+  });
+  tufts.castShadow = true;
+  scene.add(tufts);
+
+  // Shrubs and small (young) trees on the left verge.
+  for (let i = 0; i < 9; i++) {
+    const bush = makeBushCluster(7, 2.2, 1.3 + Math.random() * 0.9);
+    bush.position.set(fenceX + 1.6 + Math.random() * 5, 0, -13 + i * 3.2 + Math.random());
     scene.add(bush);
   }
+  for (let i = 0; i < 7; i++) {
+    const tree = makeTree(0.9 + Math.random() * 0.7);
+    tree.position.set(fenceX + 2 + Math.random() * 6, 0, -12 + i * 4.2 + Math.random() * 1.5);
+    scene.add(tree);
+  }
+  // Big trees behind the hedge (centre-back) and a tree line on the far right.
+  for (let i = 0; i < 9; i++) {
+    const tree = makeTree(1.5 + Math.random() * 1.1);
+    tree.position.set(-6 + i * 2.6 + (Math.random() - 0.5), 0, fieldBack + 2.5 + Math.random() * 3);
+    scene.add(tree);
+  }
+  for (let i = 0; i < 7; i++) {
+    const tree = makeTree(1.6 + Math.random() * 0.9);
+    tree.position.set(-14 - i * 2.4 + (Math.random() - 0.5), 0, fieldBack + 2 + Math.random() * 4);
+    scene.add(tree);
+  }
   for (let i = 0; i < 6; i++) {
-    const tree = makeTree(1.2 + Math.random() * 0.8);
-    tree.position.set(-8 - Math.random() * 6, 0, 4 + i * 3 + Math.random() * 2);
-    scene.add(tree);
-  }
-  // Tree/bush line behind the hedge (background greenery from the photo).
-  for (let i = 0; i < 10; i++) {
-    const tree = makeTree(1.4 + Math.random());
-    tree.position.set(-9 + i * 2.2 + (Math.random() - 0.5), 0, 11 + Math.random() * 3);
-    scene.add(tree);
-  }
-  for (let i = 0; i < 6; i++) {
-    const tree = makeTree(1.1 + Math.random() * 0.6);
-    tree.position.set(6 + i * 2.4, 0, 12 + Math.random() * 4);
-    scene.add(tree);
-  }
-
-  // Background houses beyond the far grass field.
-  const houseHues = [0xb8b0a0, 0xa5462f, 0x8f8878, 0xc7bca6];
-  const housePositions = [[-13, 20], [-6, 22], [3, 21], [11, 23], [18, 20.5]];
-  for (const [x, z] of housePositions) {
-    const h = makeHouse(x, z, houseHues[Math.floor(Math.random() * houseHues.length)]);
-    scene.add(h);
-  }
-
-  // Foreground bushes right beside the court, framing the near side.
-  const sideBushSpots = [
-    [-7.0, -1.6], [-7.3, -4.8], [-6.9, -7.6],
-    [7.0, -1.2], [7.4, -4.4], [7.1, -7.8],
-  ];
-  for (const [bx, bz] of sideBushSpots) {
-    const bush = makeBushCluster(7, 1.9, 1.1 + Math.random() * 0.5);
-    bush.position.set(bx, 0, bz);
+    const bush = makeBushCluster(6, 2, 1.2 + Math.random() * 0.6);
+    bush.position.set(-6 + i * 3.2, 0, fieldBack + 1.6 + Math.random());
     scene.add(bush);
   }
 
-  // Streetlight beside the court, echoing the photo composition.
+  // Background houses beyond the far field (white, red brick, grey).
+  const houseHues = [0xeeeae2, 0xa5462f, 0x8f8878, 0xe4ded2, 0x7a3a2c];
+  const housePositions = [[16, 26], [10, 28], [4, 27], [-3, 29], [-20, 26], [-26, 28]];
+  housePositions.forEach(([x, z], i) => scene.add(makeHouse(x, z, houseHues[i % houseHues.length])));
+
+  // Lamppost directly to the left of the court, arm reaching over the field.
   const light = makeStreetlight();
-  light.position.set(-6.4, 0, -3.2);
+  light.position.set(fenceX + 0.5, 0, 0.7);
+  light.rotation.y = Math.PI;
   scene.add(light);
 
-  // Parked car at the pavement's edge.
-  const car = makeCar();
-  car.position.set(9.4, 0, -3.4);
-  car.rotation.y = Math.PI / 2 + 0.06;
-  scene.add(car);
+  // Cars parked on the lot, just right of the court past the gap.
+  const carColors = [0x4b4f54, 0xd8d8d6, 0x1d2a44, 0x7b1f1f, 0x2a2a2c];
+  [gapX1 - 2.1, gapX1 - 4.9, gapX1 - 7.7, gapX1 - 10.5, gapX1 - 13.3].forEach((x, i) => {
+    if (i === 3) return; // an empty bay
+    const car = makeCar(carColors[i]);
+    car.position.set(x + (Math.random() - 0.5) * 0.3, 0, -3.0 + (Math.random() - 0.5) * 0.3);
+    car.rotation.y = Math.PI + (Math.random() - 0.5) * 0.06;
+    scene.add(car);
+  });
 
-  // Small stray ball on the grass, an easter-egg nod to the reference photo.
+  // Stray ball by the curb, a nod to the reference photo.
   const strayBall = new THREE.Mesh(
     new THREE.SphereGeometry(0.18, 12, 10),
     new THREE.MeshLambertMaterial({ color: 0x2a6f6b })
   );
-  strayBall.position.set(9.6, 0.18, 2.6);
+  strayBall.position.set(gapX1 - 1.2, 0.18, -0.5);
   scene.add(strayBall);
-
-  // Onlookers: a few simple low-poly bystanders near the gravel path.
-  const spectatorColors = [0x33445a, 0x555555, 0x6a2e2e, 0x3d3d3d];
-  for (let i = 0; i < 4; i++) {
-    const s = makeSpectator(spectatorColors[i % spectatorColors.length]);
-    s.position.set(4 + i * 1.1, 0, 13 + (i % 2) * 0.6);
-    s.rotation.y = Math.PI + (Math.random() - 0.5) * 0.6;
-    scene.add(s);
-  }
 
   return { hedgeGroup };
 }
