@@ -54,6 +54,7 @@ fill.position.set(-9, 7, 9);
 scene.add(fill);
 
 const camera = createCamera(window.innerWidth / window.innerHeight);
+fitCamera();
 const { teamA, teamB } = createTeams(scene);
 const ball = new Ball(scene);
 
@@ -399,12 +400,12 @@ function handleHumanInput(dt) {
   // Switching players is manual only: right-click picks the player nearest the
   // ball, Q cycles through the three. No automatic switching.
   if (Input.mouseWasPressed(2)) switchHuman(nearestIndexToBall());
-  if (Input.wasPressed('KeyQ')) switchHuman((humanIndex + 1) % teamA.length);
+  if (Input.wasPressed('KeyQ') || Input.wasPressed('TouchSwitch')) switchHuman((humanIndex + 1) % teamA.length);
 
   const usingMouse = Input.usingMouse();
   const aimPt = usingMouse ? mouseAimPoint() : null;
-  const actionDown = Input.isDown('Space') || Input.isMouseDown(0);
-  const actionUp = Input.wasReleased('Space') || Input.mouseWasReleased(0);
+  const actionDown = Input.isDown('Space') || Input.isMouseDown(0) || Input.isDown('TouchKick');
+  const actionUp = Input.wasReleased('Space') || Input.mouseWasReleased(0) || Input.wasReleased('TouchKick');
   if (actionDown) spaceCharge = Math.min(MAX_CHARGE, spaceCharge + dt);
   const chargeFrac = spaceCharge / MAX_CHARGE;
 
@@ -445,7 +446,7 @@ function handleHumanInput(dt) {
   if (isServing) {
     const behindLine = Math.abs(player.group.position.z) >= COURT.depth - 0.1;
     HUD.setActiveHint(match.serveStruck ? '' : behindLine
-      ? 'Muis richt | linkermuis of Spatie: vasthouden voor kracht, loslaten om te slaan'
+      ? (Input.isTouch() ? 'Tik op het veld om te richten · houd KRACHT vast en laat los' : 'Muis richt | linkermuis of Spatie: vasthouden voor kracht, loslaten om te slaan')
       : 'Ga achter de achterlijn staan!');
     HUD.setPower(chargeFrac, !match.serveStruck && behindLine && actionDown);
     if (actionUp && !match.serveStruck) {
@@ -470,7 +471,7 @@ function handleHumanInput(dt) {
     const willPass = (match.touchCount || 0) === 0;
     const inReach = canTouch && dist < HIT_RANGE && ball.position.y < MAX_HIT_HEIGHT && (player.hitCooldown || 0) <= 0;
     HUD.setActiveHint(canTouch && dist < HIT_RANGE + 0.6
-      ? (willPass ? 'Set naar teamgenoot (muis of links/rechts kiest wie)' : 'Muis richt | linkermuis/Spatie vasthouden voor kracht, loslaten om te slaan')
+      ? (willPass ? (Input.isTouch() ? 'Set naar teamgenoot' : 'Set naar teamgenoot (muis of links/rechts kiest wie)') : (Input.isTouch() ? 'Tik om te richten · houd KRACHT vast en laat los' : 'Muis richt | linkermuis/Spatie vasthouden voor kracht, loslaten om te slaan'))
       : '');
     HUD.setPower(chargeFrac, actionDown && inReach && !willPass);
     if (actionUp) {
@@ -589,10 +590,22 @@ function animate() {
 }
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  fitCamera();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
+
+// Touch screens only: on narrow (portrait) phones widen the vertical field of
+// view so the full court width and both baselines fit on screen. Desktop keeps
+// the original camera exactly.
+function fitCamera() {
+  const aspect = window.innerWidth / window.innerHeight;
+  camera.aspect = aspect;
+  if (Input.isTouch()) {
+    const deg = (2 * Math.atan(0.42 / aspect) * 180) / Math.PI;
+    camera.fov = THREE.MathUtils.clamp(deg, 55, 82);
+  }
+  camera.updateProjectionMatrix();
+}
 
 document.querySelectorAll('.diff-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
