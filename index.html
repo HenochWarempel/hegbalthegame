@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 <title>Hegbal</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='45' fill='%23ffffff' stroke='%23222' stroke-width='6'/%3E%3C/svg%3E" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -330,6 +330,88 @@
     padding: 8px 20px 6px; border: none; border-bottom: 2px solid var(--yellow); background: transparent; color: var(--yellow);
   }
   #btnDecider:hover { background: rgba(255,210,31,.14); }
+  /* ---------- Mobile-first layout ---------- */
+  #touchUI { display: none; }
+  .touch-only { display: none; }
+  @media (pointer: coarse) {
+    html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+    .touch-only { display: block; }
+    #controlsHint { display: none; }
+    #touchUI { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+    #app:not(.playing) #touchUI { display: none; }
+    #joy { position: absolute; left: 14px; bottom: 14px; width: 132px; height: 132px; border-radius: 50%; background: rgba(10,26,74,.45); border: 3px solid rgba(255,255,255,.6); pointer-events: auto; touch-action: none; }
+    #joyKnob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, var(--cyan)); box-shadow: 0 4px 0 var(--blue); pointer-events: none; }
+    #kickBtn { position: absolute; right: 14px; bottom: 14px; width: 124px; height: 124px; border-radius: 50%; border: 4px solid #fff; background: radial-gradient(circle at 35% 30%, #fff6c2, var(--yellow) 55%, var(--yellow-2)); color: var(--ink); font: 900 22px var(--display); letter-spacing: 1px; box-shadow: 0 6px 0 #b07600, 0 10px 22px rgba(0,0,0,.35); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #kickBtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b07600; }
+    #switchBtn { position: absolute; left: 16px; bottom: 162px; width: 78px; height: 42px; border: 2px solid #fff; background: rgba(10,26,74,.85); color: #fff; font: 800 15px var(--display); letter-spacing: 1.5px; transform: skewX(-14deg); pointer-events: auto; touch-action: none; }
+    #powerbar { bottom: 152px; right: 14px; width: 170px; }
+    #activeHint { bottom: 186px; right: 14px; left: 14px; max-width: none; text-align: right; font-size: 15px; }
+  }
+  @media (max-width: 760px) {
+    #scoreboard { top: 10px; left: 10px; grid-template-columns: 6px minmax(105px, auto) 14px 26px 40px; }
+    .sb-head > span { font-size: 9px; }
+    .sb-row > * { height: 30px; }
+    .sb-name { font-size: 14px; padding: 0 8px 0 10px; }
+    .sb-score { font-size: 22px; }
+    .sb-sets { font-size: 15px; }
+    #banner { top: 104px; font-size: 22px; padding: 4px 22px 2px; }
+    #pointMain { font-size: clamp(30px, 10vw, 60px); }
+    #overlay { justify-content: flex-start; align-items: center; text-align: center; padding: 28px 16px 24px; overflow-y: auto; background: rgba(10,26,74,.92); }
+    .titlerow { flex-direction: column; gap: 6px; }
+    #logo { height: 40px; }
+    #overlay h1 { font-size: clamp(64px, 24vw, 104px); }
+    #overlay .sub { margin: 10px 0 18px; font-size: 14px; }
+    .diff-select { justify-content: center; margin-bottom: 18px; }
+    button.diff-btn { padding: 8px 12px 6px; font-size: 14px; }
+    details.rules { max-width: 100%; text-align: left; }
+    .rules-body { max-height: none; }
+    .ts-panel { padding: 16px 12px 14px; }
+    .ts-panel h2 { font-size: 30px; }
+    .ts-grid { max-height: 44vh; }
+    #gameoverButtons { margin-top: 22px; }
+  }
+
+  /* ---------- Responsive fixes: scoreboard, team select, short screens ---------- */
+  @media (max-width: 760px) {
+    .sb-head > span { letter-spacing: 0; font-size: 8px; }
+    #scoreboard { grid-template-columns: 6px minmax(96px, auto) 12px 44px 40px; }
+    .sb-name { font-size: 14px; padding: 0 6px 0 10px; }
+    #teamSelect .ts-panel { width: 100%; height: 100%; max-height: none; padding: 14px 12px 12px; align-items: stretch; box-sizing: border-box; }
+    #teamSelect .ts-progress { align-self: center; font-size: 12px; margin-bottom: 6px; }
+    #teamSelect .ts-panel h2 { font-size: clamp(24px, 7.4vw, 34px); text-align: center; }
+    #teamSelect .ts-sub { margin: 6px 0 10px; font-size: 13px; text-align: center; }
+    #teamSelect .ts-slots { flex-direction: column; align-items: center; gap: 8px; margin-bottom: 10px; }
+    #teamSelect .ts-slot-input { width: min(78vw, 280px); font-size: 17px; padding: 7px 12px 5px; }
+    #teamSelect .ts-grid { flex: 1 1 0; min-height: 0; max-height: none; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 4px 2px; }
+    #teamSelect .roster-card .rc-name { font-size: 13px; padding: 4px 3px 5px; }
+    #teamSelect .ts-summary { flex-shrink: 0; font-size: 12px; line-height: 1.4; margin: 6px 0 4px; min-height: 0; text-align: center; }
+    #teamSelect .ts-buttons { flex-shrink: 0; width: 100%; gap: 10px; margin-top: 4px; justify-content: center; }
+    #teamSelect .ts-buttons .btn-primary, #teamSelect .ts-buttons .btn-ghost { font-size: 17px; padding: 11px 24px 9px 20px; white-space: nowrap; margin-top: 0; min-height: 0; }
+    #teamSelect #btnTsNext { flex: 1.5; }
+    #teamSelect #btnTsBack { flex: 1; }
+    #teamSelect .btn-primary::after { display: none; }
+  }
+  @media (max-width: 760px) and (max-height: 700px) {
+    #teamSelect .ts-progress { margin-bottom: 2px; }
+    #teamSelect .ts-sub { display: none; }
+    #teamSelect .ts-slot-input { padding: 5px 12px 4px; font-size: 16px; }
+    #teamSelect .ts-grid { grid-template-columns: repeat(4, 1fr); }
+    #teamSelect .roster-card .rc-name { font-size: 12px; }
+  }
+  @media (max-height: 520px) and (orientation: landscape) {
+    #teamSelect .ts-panel { padding: 8px 16px 8px; }
+    #teamSelect .ts-sub { display: none; }
+    #teamSelect .ts-progress { margin-bottom: 2px; font-size: 11px; }
+    #teamSelect .ts-panel h2 { font-size: 22px; }
+    #teamSelect .ts-slots { flex-direction: row; gap: 8px; margin-bottom: 6px; }
+    #teamSelect .ts-slot-input { width: 150px; font-size: 15px; padding: 4px 10px 3px; }
+    #teamSelect .ts-grid { grid-template-columns: repeat(6, 1fr); }
+    #teamSelect .roster-card .rc-name { font-size: 11px; padding: 3px 2px 4px; }
+    #teamSelect .ts-summary { font-size: 11px; margin: 4px 0 2px; }
+    #teamSelect .ts-buttons .btn-primary, #teamSelect .ts-buttons .btn-ghost { font-size: 15px; padding: 8px 20px 6px 16px; }
+    #teamSelect .ts-buttons { margin-top: 2px; }
+    #teamSelect .btn-primary::after { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -369,6 +451,14 @@
           <li>Per beurt mag de bal &eacute;&eacute;n keer stuiteren &mdash; ook buiten het veld.</li>
           <li>Ligt de bal stil op de heg? Dan mag de tegenpartij niet ingrijpen.</li>
         </ul>
+        <div class="touch-only">
+        <h3>Op je telefoon</h3>
+        <ul>
+          <li>Joystick links om te lopen.</li>
+          <li>Tik of sleep op het veld om te richten. De ring laat zien waar de bal landt.</li>
+          <li>Houd KRACHT vast en laat los om te slaan of te serveren. WISSEL kiest een andere speler.</li>
+        </ul>
+        </div>
         <h3>Wedstrijd</h3>
         <ul>
           <li>Potjes tot 5, met minimaal twee punten verschil.</li>
@@ -434,6 +524,11 @@
     </div>
     <div id="activeHint"></div>
     <div id="powerbar"><div id="powerfill"></div></div>
+  </div>
+  <div id="touchUI">
+    <div id="joy"><div id="joyKnob"></div></div>
+    <button id="switchBtn" type="button">WISSEL</button>
+    <button id="kickBtn" type="button">KRACHT</button>
   </div>
 </div>
 <script type="importmap">
